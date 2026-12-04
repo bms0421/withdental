@@ -131,7 +131,8 @@ def rewrite(text, prefix, img_names):
         page, frag = m.group(1), m.group(2) or ''
         target = LINKMAP.get(page)
         if target is None:
-            return m.group(0)
+            # 아직 공개하지 않은 시안 페이지로 가는 링크는 공개 사이트에서 진료 영역 목록으로 보냄
+            target, frag = LINKMAP.get('Main', ''), '#care'
         url = prefix + target if (prefix + target) else './'
         return 'href="%s%s"' % (url, frag)
     text = re.sub(r'href="([A-Za-z]+)\.dc\.html(#[^"]*)?"', link, text)
