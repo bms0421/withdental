@@ -663,6 +663,7 @@ a.wd-lang-item:hover,a.wd-lang-item:focus-visible{background:#E8E6E1}
 <div style="flex: 1 1 340px; min-width: 0">
 <p style="margin: 0 0 12px; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; color: #1C1F21">공지</p>
 <ul style="margin: 0; padding: 0; list-style: none; border-top: 1px solid #1C1F21">
+<li style="border-bottom: 1px solid #D2CEC6"><a href="Notice.dc.html" style="text-decoration: none; color: #1C1F21; display: flex; flex-direction: column; gap: 4px; padding: 16px 0; min-height: 44px"><span style="font-size: 16px">2월 진료 일정 안내</span><span style="font-size: 13px; color: #52575B">2026.12.10</span></a></li>
 <li style="border-bottom: 1px solid #D2CEC6"><a href="Notice.dc.html" style="text-decoration: none; color: #1C1F21; display: flex; flex-direction: column; gap: 4px; padding: 16px 0; min-height: 44px"><span style="font-size: 16px">1월 진료 일정 안내</span><span style="font-size: 13px; color: #52575B">2026.12.10</span></a></li>
 <li style="border-bottom: 1px solid #D2CEC6"><a href="Notice.dc.html" style="text-decoration: none; color: #1C1F21; display: flex; flex-direction: column; gap: 4px; padding: 16px 0; min-height: 44px"><span style="font-size: 16px">12월 진료 일정 안내</span><span style="font-size: 13px; color: #52575B">2026.11.24</span></a></li>
 <a href="Notice.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; font-size: 14px; text-decoration: none; border-bottom: 1px solid currentColor">공지사항 전체 보기</a>
@@ -848,6 +849,12 @@ const CAL = [
 11: 'B', 12: 'BK', 13: 'BK', 14: 'BK', 15: 'B',
 18: 'B', 19: 'BK', 20: 'BK', 21: 'B', 22: 'B',
 25: 'B', 26: 'BK', 27: 'BK', 28: 'B', 29: 'B', 30: 'BK'
+} },
+{ y: 2027, m: 2, satOpen: [13, 27], closed: { 6: '휴진', 8: '휴진', 9: '휴진' }, docs: {
+1: 'B', 2: 'BK', 3: 'BK', 4: 'B', 5: 'B',
+10: 'BK', 11: 'B', 12: 'B', 13: 'BK',
+15: 'B', 16: 'BK', 17: 'BK', 18: 'B', 19: 'B',
+22: 'B', 23: 'BK', 24: 'BK', 25: 'B', 26: 'B', 27: 'K'
 } }
 ];
 // 기본으로 이번 달 일정을 보여 줌 (지난 달은 화살표로 볼 수 있음)
