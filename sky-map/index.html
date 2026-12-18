@@ -1382,7 +1382,8 @@ async function getJSON(url, ms = 7000) {
     const r = await fetch(url, { signal: ac.signal });
     if (!r.ok) {
       let why = 'HTTP ' + r.status;
-      try { const e = await r.json(); if (e && e.reason) why = /limit/i.test(e.reason) ? '오늘 사용 한도 초과' : e.reason; } catch (_) {}
+      try { const e = await r.json(); if (e && e.reason) why = /limit/i.test(e.reason) ? '오늘 사용 한도 초과' : e.reason;
+        if (e && e.why) why += ' (' + Object.entries(e.why).map(([k, v]) => k + ' ' + v).join(', ') + ')'; } catch (_) {}
       if (r.status === 401 || r.status === 403) why = '접근 거부 (' + r.status + ')';
       if (r.status === 429 && !/한도/.test(why)) why = '요청이 많아 잠시 거부';
       throw new Error(why);
@@ -1398,7 +1399,7 @@ const readsb = a => ({
 });
 const RELAY = 'https://sky-relay.bms0421.workers.dev'.startsWith('https://') ? 'https://sky-relay.bms0421.workers.dev' : ''; // our small relay server (Cloudflare Worker)
 const SOURCES = [
-  ...(RELAY ? [{ name: '중계 서버', every: 10e3, url: (la, lo, r) => `${RELAY}/planes?lat=${la}&lon=${lo}&dist=${r}`, parse: j => (j.ac || []).map(readsb) }] : []),
+  ...(RELAY ? [{ name: '중계 서버', every: 10e3, ms: 20000, url: (la, lo, r) => `${RELAY}/planes?lat=${la}&lon=${lo}&dist=${r}`, parse: j => (j.ac || []).map(readsb) }] : []),
   { name: 'adsb.lol', every: 10e3, url: (la, lo, r) => `https://api.adsb.lol/v2/point/${la}/${lo}/${r}`, parse: j => (j.ac || []).map(readsb) },
   { name: 'adsb.fi', every: 10e3, url: (la, lo, r) => `https://opendata.adsb.fi/api/v3/lat/${la}/lon/${lo}/dist/${r}`, parse: j => (j.ac || j.aircraft || []).map(readsb) },
   { name: 'OpenSky Network', every: 60e3, box: true, url: b => `https://opensky-network.org/api/states/all?lamin=${b[0]}&lomin=${b[1]}&lamax=${b[2]}&lomax=${b[3]}`,
@@ -1419,7 +1420,7 @@ async function fetchPlanes() {
   const q = viewQuery(), list = planeSrc ? [planeSrc] : SOURCES;
   for (const src of list) {
     try {
-      const j = await getJSON(src.box ? src.url(q.box) : src.url(q.la, q.lo, q.r));
+      const j = await getJSON(src.box ? src.url(q.box) : src.url(q.la, q.lo, q.r), src.ms);
       const now = Date.now();
       const got = src.parse(j).filter(a => a.lat != null && a.lon != null);
       for (const a of got) {
