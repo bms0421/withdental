@@ -1399,7 +1399,7 @@ const readsb = a => ({
 });
 const RELAY = 'https://sky-relay.bms0421.workers.dev'.startsWith('https://') ? 'https://sky-relay.bms0421.workers.dev' : ''; // our small relay server (Cloudflare Worker)
 const SOURCES = [
-  ...(RELAY ? [{ name: '중계 서버', every: 10e3, ms: 20000, url: (la, lo, r) => `${RELAY}/planes?lat=${la}&lon=${lo}&dist=${r}`, parse: j => (j.ac || []).map(readsb) }] : []),
+  ...(RELAY ? [{ name: '중계 서버', every: 10e3, ms: 45000, url: (la, lo, r) => `${RELAY}/planes?lat=${la}&lon=${lo}&dist=${r}`, parse: j => (j.ac || []).map(readsb) }] : []),
   { name: 'adsb.lol', every: 10e3, url: (la, lo, r) => `https://api.adsb.lol/v2/point/${la}/${lo}/${r}`, parse: j => (j.ac || []).map(readsb) },
   { name: 'adsb.fi', every: 10e3, url: (la, lo, r) => `https://opendata.adsb.fi/api/v3/lat/${la}/lon/${lo}/dist/${r}`, parse: j => (j.ac || j.aircraft || []).map(readsb) },
   { name: 'OpenSky Network', every: 60e3, box: true, url: b => `https://opensky-network.org/api/states/all?lamin=${b[0]}&lomin=${b[1]}&lamax=${b[2]}&lomax=${b[3]}`,
