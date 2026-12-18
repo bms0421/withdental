@@ -720,6 +720,14 @@ dt{color:var(--mute)}dd{margin:0;font-variant-numeric:tabular-nums}
 .wind strong{display:block;font-size:20px;margin-top:2px}
 .tail{color:#7ee2a8}.head{color:#ff9b85}
 .note{font-size:12px;color:var(--mute);margin-top:8px}
+#kalBox{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+#kalHead{font-size:13px;color:var(--mute);margin-bottom:4px}
+#kalList{list-style:none;margin:0;padding:0;max-height:34vh;overflow-y:auto}
+#kalList button{width:100%;display:flex;justify-content:space-between;gap:8px;text-align:left;margin:3px 0;min-height:34px;background:#121d31}
+#kalList button[aria-current=true]{border-color:#ff8a65}
+#kalList .fl{font-weight:500}
+#kalList .dt{color:var(--mute);font-size:12px;white-space:nowrap}
+@media(max-width:700px){#kalList{max-height:22vh}}
 @media(max-width:700px){
  #top{left:8px;right:8px;top:8px;width:auto;padding:10px 12px}
  h1{font-size:21px;display:inline}
@@ -762,12 +770,17 @@ dt{color:var(--mute)}dd{margin:0;font-variant-numeric:tabular-nums}
   <button data-lvl="lo" aria-pressed="false">지상 (10 m)</button>
   <button id="flow" aria-pressed="true">바람 흐름</button>
   <button id="ac" aria-pressed="true">항공기</button>
+  <button id="kal" aria-pressed="false">대한항공만</button>
  </div>
  <form id="find">
   <input id="q" type="search" placeholder="편명 찾기 (예: KE111, KAL111)" autocomplete="off" aria-label="편명 찾기">
   <button type="submit">찾기</button>
  </form>
  <p id="msg" role="status"></p>
+ <div id="kalBox" hidden>
+  <div id="kalHead"></div>
+  <ul id="kalList"></ul>
+ </div>
 </section>
 
 <aside id="info" class="card" aria-live="polite">
@@ -1079,7 +1092,9 @@ const small = document.createElement('canvas'), sctx = small.getContext('2d');
 let W = 0, H = 0, dpr = 1, heatDirty = true, visible = 0;
 let heatC = heatG, fxC = fxG, hctx = heatG.getContext('2d'), ctx = fxG.getContext('2d');
 
-const S = { bg: 'wind', lvl: 'hi', flow: !reduce, planes: true, sel: null, view: 'globe' };
+const S = { bg: 'wind', lvl: 'hi', flow: !reduce, planes: true, kal: false, sel: null, view: 'globe' };
+const isKAL = p => p.al === 'KAL' || /^KAL\d/i.test(p.cs || '');
+const kalNo = p => 'KE' + ((p.cs || '').match(/\d+[A-Z]?$/i) || [''])[0];
 let field = demo, weatherLive = false, grid = null;
 let planes = [], planeMode = 'demo', planeSrc = null, planeTime = 0, planeErr = 0;
 
@@ -1297,6 +1312,7 @@ function drawPlanes(z) {
   let seen = 0;
   for (const p of planes) {
     p.sx = null;
+    if (S.kal && !isKAL(p)) continue;
     if (p.gnd && z < 8) continue;
     const pt = V.toScreen(p.lat, p.lon);
     if (!pt || pt.x < -20 || pt.y < -20 || pt.x > W + 20 || pt.y > H + 20) continue;
@@ -1552,7 +1568,8 @@ function status() {
   b.textContent = live && weatherLive ? '실시간' : live || weatherLive ? '일부 실시간' : '예시 데이터';
   b.className = 'badge' + (live || weatherLive ? ' live' : '');
   const n = S.planes ? visible : 0;
-  const pl = live ? `항공기 <b>${n}대</b> · ${esc(planeName)}, ${ago(planeTime)} 갱신${planeErr ? ' (다시 받는 중)' : ''}` : `항공기 <b>${n}대</b> · 예시 비행`;
+  const kalTag = S.kal && S.planes ? ' (대한항공만)' : '';
+  const pl = live ? `항공기 <b>${n}대</b>${kalTag} · ${esc(planeName)}, ${ago(planeTime)} 갱신${planeErr ? ' (다시 받는 중)' : ''}` : `항공기 <b>${n}대</b>${kalTag} · 예시 비행`;
   const wx = weatherLive ? `날씨 · ${wxName} 예보, ${ago(wxTime)} 받음` : '날씨 · 12월 날씨를 흉내 낸 예시';
   const inClaude = /claude/i.test(location.hostname);
   const fails = Object.entries(errs).filter(([k]) => !(live && k !== 'Open-Meteo') && !(weatherLive && k === 'Open-Meteo'));
@@ -1566,6 +1583,31 @@ document.querySelectorAll('[data-lvl]').forEach(b => b.addEventListener('click',
 $('flow').addEventListener('click', e => { S.flow = !S.flow; e.currentTarget.setAttribute('aria-pressed', String(S.flow)); seedAll(); tctx.clearRect(0, 0, W, H); });
 $('ac').addEventListener('click', e => { S.planes = !S.planes; e.currentTarget.setAttribute('aria-pressed', String(S.planes)); });
 $('close').addEventListener('click', () => { S.sel = null; info(); });
+$('kal').addEventListener('click', e => {
+  S.kal = !S.kal; e.currentTarget.setAttribute('aria-pressed', String(S.kal));
+  if (S.kal && !S.planes) $('ac').click();
+  const sel = S.sel && planes.find(p => p.id === S.sel);
+  if (S.kal && sel && !isKAL(sel)) { S.sel = null; info(); }
+  kalList();
+});
+function kalList() {
+  $('kalBox').hidden = !S.kal;
+  if (!S.kal) return;
+  const list = planes.filter(isKAL).sort((a, b) => (a.gnd - b.gnd) || (b.alt - a.alt));
+  const where = planeMode === 'live' ? '지금 받아 온 지역' : '예시 비행';
+  $('kalHead').textContent = list.length ? `대한항공 ${list.length}편 · ${where}` : (planeMode === 'live' ? '지금 받아 온 지역에는 대한항공 비행기가 없어요. 지도를 옮겨 보세요.' : '지금 예시 비행 중 대한항공 편이 없어요.');
+  $('kalList').innerHTML = list.slice(0, 120).map(p => {
+    const rt = p.route && AP[p.route.o] && AP[p.route.d] ? `${AP[p.route.o][2]} → ${AP[p.route.d][2]} · ` : '';
+    const alt = p.gnd ? '지상' : `${fmt(p.alt)} ft`;
+    return `<li><button data-id="${esc(p.id)}" aria-current="${p.id === S.sel}"><span class="fl">${esc(kalNo(p))}</span><span class="dt">${esc(rt)}${alt}</span></button></li>`;
+  }).join('');
+}
+$('kalList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  const p = planes.find(q => String(q.id) === b.dataset.id); if (!p) return;
+  S.sel = p.id; info(); goTo(p.lat, p.lon, 6); kalList();
+});
+setInterval(kalList, 3000);
 
 function setView(view) {
   if (view === S.view) return;
