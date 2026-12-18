@@ -1271,8 +1271,37 @@ const PLANE = new Path2D('M0,-10 L1.6,-6 L1.6,-2 L9,3 L9,5 L1.6,3 L1.2,7.5 L3.5,
 function routePts(p) {
   const pts = [];
   if (p.demo) { for (let i = 0; i <= 120; i++) pts.push(gcPoint(p.route.A, p.route.B, i / 120)); }
-  else (hist.get(p.id) || []).forEach(q => pts.push(q));
+  else {
+    const t = TRK.get(p.id), h = hist.get(p.id) || [];
+    if (t && t.pts) { t.pts.forEach(q => pts.push(q)); h.forEach(q => { if (q[2] > t.end) pts.push(q); }); }
+    else h.forEach(q => pts.push(q));
+    pts.push([p.lat, p.lon]);
+  }
   return V.path(pts);
+}
+/* real flown track for the selected aircraft (OpenSky's free track data, read from the viewer's own browser) */
+const TRK = new Map();
+function nearAirport(la, lo) {
+  let best = null, bd = 30;
+  for (const [code, [a, b, name]] of Object.entries(AP)) { const d = gcDist([la, lo], [a, b]) * 1.852; if (d < bd) { bd = d; best = { code, name }; } }
+  return best;
+}
+async function fetchTrack(p) {
+  if (!p || p.demo) return;
+  const old = TRK.get(p.id);
+  if (old && (old.state === 'loading' || Date.now() - old.at < 120e3)) return;
+  TRK.set(p.id, { state: 'loading', at: Date.now() });
+  let rec = { state: 'none', at: Date.now() };
+  try {
+    const j = await getJSON(`https://opensky-network.org/api/tracks/all?icao24=${encodeURIComponent(p.id.toLowerCase())}&time=0`, 15000);
+    const path = (j && j.path || []).filter(q => q[1] != null && q[2] != null);
+    if (path.length > 1) {
+      const f = path[0], dep = (f[5] || (f[3] != null && f[3] < 1500)) ? nearAirport(f[1], f[2]) : null;
+      rec = { state: 'ok', at: Date.now(), pts: path.map(q => [q[1], q[2]]), start: (j.startTime || f[0]) * 1000, end: path[path.length - 1][0] * 1000, dep };
+    }
+  } catch (e) { rec.why = whyFail(e); if (rec.why === 'HTTP 404') rec.why = '이 비행 기록 없음'; }
+  TRK.set(p.id, rec);
+  if (S.sel === p.id) info();
 }
 function strokePts(pts) {
   ctx.beginPath(); let on = false;
@@ -1441,7 +1470,7 @@ async function fetchPlanes() {
       const got = src.parse(j).filter(a => a.lat != null && a.lon != null);
       for (const a of got) {
         a.t0 = now - (a.age || 0) * 1000; a.lat0 = a.lat; a.lon0 = a.lon; a.fn = a.cs;
-        const h = hist.get(a.id) || []; h.push([a.lat, a.lon]); if (h.length > 150) h.shift(); hist.set(a.id, h);
+        const h = hist.get(a.id) || []; h.push([a.lat, a.lon, now]); if (h.length > 600) h.shift(); hist.set(a.id, h);
       }
       planeName = j._src ? j._src + ' (중계)' : src.name;
       planeSrc = src; planeMode = 'live'; planes = got; planeTime = now; planeErr = 0; lastQ = q; delete errs[src.name];
@@ -1533,7 +1562,11 @@ function info() {
       <div class="prog"><i style="width:${(p.p * 100).toFixed(1)}%"></i></div>
       <div class="note" style="margin-top:0">도착까지 약 ${Math.floor(left / 60)}시간 ${Math.round(left % 60)}분</div>`;
   } else {
-    route = '<div class="note">이 데이터원은 출발·도착 공항을 알려 주지 않아요. 주황 선은 지금까지 지나온 길이에요.</div>';
+    const t = TRK.get(p.id), hm = d => new Date(d).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    if (!t || t.state === 'loading') route = '<div class="note">이 비행의 실제 항적을 불러오는 중이에요.</div>';
+    else if (t.state === 'ok') route = (t.dep ? `<div class="route"><div><b>${esc(t.dep.code)}</b>${esc(t.dep.name)}</div><div class="r"><b>?</b>도착지 정보 없음</div></div>` : '') +
+      `<div class="note">주황 선은 OpenSky가 받은 이번 비행의 실제 항적이에요 (${hm(t.start)}부터)${t.dep ? '. 출발지는 항적이 시작된 곳 근처 공항으로 짐작한 거예요' : '. 수신기가 없는 바다 위 등은 직선으로 이어져요'}.</div>`;
+    else route = '<div class="note">이 비행의 실제 항적을 받지 못했어요' + (t.why ? ` (OpenSky: ${esc(t.why)})` : '') + '. 주황 선은 이 화면을 연 뒤 지나온 길이에요.</div>';
   }
   const phase = p.demo ? p.phase : p.gnd ? '지상' : p.vr > 300 ? '상승' : p.vr < -300 ? '하강' : '순항';
   $('infobody').innerHTML = `<h2>${esc(p.fn || p.cs)}</h2>
@@ -1605,7 +1638,7 @@ function kalList() {
 $('kalList').addEventListener('click', e => {
   const b = e.target.closest('button[data-id]'); if (!b) return;
   const p = planes.find(q => String(q.id) === b.dataset.id); if (!p) return;
-  S.sel = p.id; info(); goTo(p.lat, p.lon, 6); kalList();
+  S.sel = p.id; fetchTrack(p); info(); goTo(p.lat, p.lon, 6); kalList();
 });
 setInterval(kalList, 3000);
 
@@ -1646,13 +1679,13 @@ $('find').addEventListener('submit', e => {
   const hit = planes.find(p => (p.fn || '').toUpperCase() === q || (p.cs || '').toUpperCase() === q || (p.cs || '').toUpperCase() === q2 || (p.reg || '').toUpperCase() === q)
     || planes.find(p => (p.fn || '').toUpperCase().startsWith(q) || (p.cs || '').toUpperCase().startsWith(q));
   if (!hit) { $('msg').textContent = planeMode === 'live' ? '지금 보이는 지역에는 그 편명이 없어요. 지도를 옮겨 다시 찾아보세요.' : '예시 비행 중에는 그 편명이 없어요.'; return; }
-  S.sel = hit.id; info();
+  S.sel = hit.id; fetchTrack(hit); info();
   goTo(hit.lat, hit.lon, 6);
 });
 function pick(x, y) {
   let best = null, bd = 18;
   for (const p of planes) if (p.sx != null) { const d = Math.hypot(p.sx - x, p.sy - y); if (d < bd) { bd = d; best = p; } }
-  S.sel = best ? best.id : null; info();
+  S.sel = best ? best.id : null; fetchTrack(best); info();
 }
 map.on('click', e => { if (S.view === 'flat') pick(e.containerPoint.x, e.containerPoint.y); });
 map.on('move zoom viewreset zoomend moveend', () => { if (S.view === 'flat') viewChanged(); });
