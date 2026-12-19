@@ -1324,12 +1324,12 @@ const AWY_SEG = (() => {
 function drawAirways(z) {
   if (!S.awy || S.view !== 'flat') return;
   const on = p => p && p.x > -300 && p.y > -300 && p.x < W + 300 && p.y < H + 300;
-  ctx.save(); ctx.lineWidth = 1.3; ctx.setLineDash([]);
+  ctx.save(); ctx.lineWidth = 1.6; ctx.setLineDash([]);
   const labs = [];
   for (const g of AWY_SEG) {
     const [p, q] = V.path([g.a, g.b]);
     if (!on(p) && !on(q)) continue;
-    ctx.strokeStyle = g.conv ? 'rgba(125,205,255,0.5)' : 'rgba(190,165,255,0.5)';
+    ctx.strokeStyle = g.conv ? 'rgba(125,205,255,0.68)' : 'rgba(195,170,255,0.68)';
     ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
     if (z >= 6 && Math.hypot(q.x - p.x, q.y - p.y) > 120) labs.push([(p.x + q.x) / 2, (p.y + q.y) / 2, g.lab, g.conv]);
   }
@@ -1346,7 +1346,7 @@ function drawAirways(z) {
       if (!p || p.x < -10 || p.y < -10 || p.x > W + 10 || p.y > H + 10) continue;
       ctx.fillStyle = 'rgba(200,225,255,0.75)';
       ctx.beginPath(); ctx.moveTo(p.x, p.y - 3.5); ctx.lineTo(p.x + 3.2, p.y + 2.5); ctx.lineTo(p.x - 3.2, p.y + 2.5); ctx.closePath(); ctx.fill();
-      if (z >= 7) { ctx.fillStyle = 'rgba(200,225,255,0.8)'; ctx.fillText(name, p.x + 5, p.y - 6); }
+      if (z >= 8) { ctx.fillStyle = 'rgba(200,225,255,0.85)'; ctx.fillText(name, p.x + 5, p.y - 6); }
     }
   }
   ctx.restore();
