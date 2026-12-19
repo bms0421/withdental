@@ -1281,6 +1281,35 @@ function routePts(p) {
   }
   return V.path(pts);
 }
+/* origin and destination for a callsign (adsbdb's free route database; the relay is the fallback) */
+const RTE = new Map();
+async function fetchRoute(p) {
+  if (!p || p.demo) return;
+  const cs = (p.cs || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z]{3}\d/.test(cs)) { RTE.set(p.id, { state: 'none', why: '편명이 없어요' }); return; }
+  const old = RTE.get(p.id);
+  if (old && old.cs === cs && old.state !== 'none') return;
+  RTE.set(p.id, { state: 'loading', cs });
+  let rec = { state: 'none', cs };
+  const urls = ['https://api.adsbdb.com/v0/callsign/' + cs, ...(RELAY ? [RELAY + '/route?cs=' + cs] : [])];
+  for (const u of urls) {
+    try {
+      const j = await getJSON(u, 9000);
+      const f = j && j.response && j.response.flightroute;
+      if (f && f.origin && f.destination) {
+        const ap = a => ({ code: a.iata_code || a.icao_code || '?', name: (AP[a.iata_code] && AP[a.iata_code][2]) || a.municipality || a.name || '', ll: [a.latitude, a.longitude] });
+        rec = { state: 'ok', cs, o: ap(f.origin), d: ap(f.destination) };
+      } else rec = { state: 'none', cs, why: '노선 기록 없음' };
+      break;
+    } catch (e) { rec.why = /HTTP 404/.test(e.message) ? '노선 기록 없음' : whyFail(e); if (/노선 기록 없음/.test(rec.why)) break; }
+  }
+  RTE.set(p.id, rec);
+  if (S.sel === p.id) info();
+}
+function routeFit(p, r) {
+  const a = gcDist(r.o.ll, [p.lat, p.lon]), b = gcDist([p.lat, p.lon], r.d.ll), all = gcDist(r.o.ll, r.d.ll);
+  return { a, b, ok: a + b - all < Math.max(150, all * 0.3) };
+}
 /* real flown track for the selected aircraft (OpenSky's free track data, read from the viewer's own browser) */
 const TRK = new Map();
 function nearAirport(la, lo) {
@@ -1376,7 +1405,14 @@ function drawPlanes(z) {
         ctx.strokeStyle = '#ff8a65'; ctx.setLineDash([]); strokePts(pts.slice(0, cut + 1));
         ctx.strokeStyle = 'rgba(255,138,101,0.6)'; ctx.setLineDash([5, 5]); strokePts(pts.slice(cut));
         ctx.setLineDash([]);
-      } else { ctx.strokeStyle = '#ff8a65'; strokePts(pts); }
+      } else {
+        ctx.strokeStyle = '#ff8a65'; strokePts(pts);
+        const r = RTE.get(sel.id);
+        if (r && r.state === 'ok' && routeFit(sel, r).ok) {
+          const rest = []; for (let i = 0; i <= 60; i++) rest.push(gcPoint([sel.lat, sel.lon], r.d.ll, i / 60));
+          ctx.strokeStyle = 'rgba(255,138,101,0.6)'; ctx.setLineDash([5, 5]); strokePts(V.path(rest)); ctx.setLineDash([]);
+        }
+      }
     }
   }
   ctx.strokeStyle = 'rgba(5,10,20,0.9)'; ctx.lineWidth = 1;
@@ -1656,24 +1692,39 @@ function info() {
       <span class="${cls}">${tail >= 0 ? '뒷바람' : '맞바람'} ${fmt(Math.abs(tail))} kt</span> · 대기속도 약 ${fmt(Math.max(0, p.gs - tail))} kt</div>`;
   }
   const al = airlineOf(p);
-  let route = '';
+  let route = '', times = '';
+  const hm = d => new Date(d).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  const dur = m => m >= 60 ? `${Math.floor(m / 60)}시간 ${Math.round(m % 60)}분` : `${Math.round(m)}분`;
   if (p.demo) {
-    const r = p.route, left = (1 - p.p) * r.dur / 6e4;
+    const r = p.route, left = (1 - p.p) * r.dur / 6e4, now = Date.now();
     route = `<div class="route"><div><b>${esc(r.o)}</b>${esc(r.A[2])}</div><div class="r"><b>${esc(r.d)}</b>${esc(r.B[2])}</div></div>
-      <div class="prog"><i style="width:${(p.p * 100).toFixed(1)}%"></i></div>
-      <div class="note" style="margin-top:0">도착까지 약 ${Math.floor(left / 60)}시간 ${Math.round(left % 60)}분</div>`;
+      <div class="prog"><i style="width:${(p.p * 100).toFixed(1)}%"></i></div>`;
+    times = `<dt>출발</dt><dd>${hm(now - p.p * r.dur)}</dd><dt>도착 예상</dt><dd>${hm(now + left * 6e4)} (${dur(left)} 뒤)</dd>`;
   } else {
-    const t = TRK.get(p.id), hm = d => new Date(d).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-    if (!t || t.state === 'loading') route = '<div class="note">이 비행의 실제 항적을 불러오는 중이에요.</div>';
-    else if (t.state === 'ok') route = (t.dep ? `<div class="route"><div><b>${esc(t.dep.code)}</b>${esc(t.dep.name)}</div><div class="r"><b>?</b>도착지 정보 없음</div></div>` : '') +
-      `<div class="note">주황 선은 OpenSky가 받은 이번 비행의 실제 항적이에요 (${hm(t.start)}부터)${t.dep ? '. 출발지는 항적이 시작된 곳 근처 공항으로 짐작한 거예요' : '. 수신기가 없는 바다 위 등은 직선으로 이어져요'}.</div>`;
-    else route = '<div class="note">이 비행의 실제 항적을 받지 못했어요' + (t.why ? ` (OpenSky: ${esc(t.why)})` : '') + '. 주황 선은 이 화면을 연 뒤 지나온 길이에요.</div>';
+    const t = TRK.get(p.id), r = RTE.get(p.id), fit = r && r.state === 'ok' ? routeFit(p, r) : null;
+    if (!r || r.state === 'loading') route = '<div class="note" style="margin-top:0">출발지와 도착지를 찾는 중이에요.</div>';
+    else if (r.state === 'ok') {
+      route = `<div class="route"><div><b>${esc(r.o.code)}</b>${esc(r.o.name)}</div><div class="r"><b>${esc(r.d.code)}</b>${esc(r.d.name)}</div></div>` +
+        (fit.ok ? `<div class="prog"><i style="width:${(fit.a / (fit.a + fit.b) * 100).toFixed(1)}%"></i></div>` : '<div class="note" style="margin-top:2px">이 편명의 등록된 노선이 지금 위치와 잘 맞지 않아요. 오늘은 다른 노선일 수 있어요.</div>');
+    } else route = `<div class="note" style="margin-top:0">출발지와 도착지를 찾지 못했어요${r.why ? ` (${esc(r.why)})` : ''}.</div>`;
+    let dep = '정보 없음';
+    if (t && t.state === 'ok' && (t.dep || (r && r.state === 'ok' && gcDist(t.pts[0], r.o.ll) < 16))) dep = `${hm(t.start)} 이륙`;
+    else if (!t || t.state === 'loading') dep = '찾는 중';
+    let arr = '정보 없음';
+    if (p.gnd) arr = '지상에 있어요';
+    else if (fit && fit.ok && p.gs > 80) { const m = fit.b / p.gs * 60; arr = `약 ${hm(Date.now() + m * 6e4)} (${dur(m)} 뒤)`; }
+    times = `<dt>출발</dt><dd>${dep}</dd><dt>도착 예상</dt><dd>${arr}</dd>`;
+    const tn = !t || t.state === 'loading' ? '실제 항적을 불러오는 중이에요.'
+      : t.state === 'ok' ? `주황 선은 OpenSky가 받은 이번 비행의 실제 항적이에요 (${hm(t.start)}부터).`
+      : `실제 항적을 받지 못해서, 주황 선은 이 화면을 연 뒤 지나온 길이에요${t.why ? ` (OpenSky: ${esc(t.why)})` : ''}.`;
+    route += `<p class="note">${tn} 시간은 항공사 시간표가 아니라, 실제 이륙 기록과 지금 속도로 남은 거리를 계산한 값이에요.</p>`;
   }
   const phase = p.demo ? p.phase : p.gnd ? '지상' : p.vr > 300 ? '상승' : p.vr < -300 ? '하강' : '순항';
   $('infobody').innerHTML = `<h2>${esc(p.fn || p.cs)}</h2>
     <p class="sub">${esc([al, p.demo ? p.cs : (p.reg || p.id)].filter(Boolean).join(' · '))}</p>
     ${route}
     <dl>
+      ${times}
       <dt>고도</dt><dd>${p.gnd ? '지상' : `${fmt(p.alt)} ft · ${phase}`}</dd>
       <dt>대지속도</dt><dd>${fmt(p.gs)} kt</dd>
       <dt>방향</dt><dd>${fmt(p.trk)}°</dd>
@@ -1740,7 +1791,7 @@ function kalList() {
 $('kalList').addEventListener('click', e => {
   const b = e.target.closest('button[data-id]'); if (!b) return;
   const p = planes.find(q => String(q.id) === b.dataset.id); if (!p) return;
-  S.sel = p.id; fetchTrack(p); info(); goTo(p.lat, p.lon, 6); kalList();
+  S.sel = p.id; fetchTrack(p); fetchRoute(p); info(); goTo(p.lat, p.lon, 6); kalList();
 });
 setInterval(kalList, 3000);
 
@@ -1782,13 +1833,13 @@ $('find').addEventListener('submit', e => {
   const hit = planes.find(p => (p.fn || '').toUpperCase() === q || (p.cs || '').toUpperCase() === q || (p.cs || '').toUpperCase() === q2 || (p.reg || '').toUpperCase() === q)
     || planes.find(p => (p.fn || '').toUpperCase().startsWith(q) || (p.cs || '').toUpperCase().startsWith(q));
   if (!hit) { $('msg').textContent = planeMode === 'live' ? '지금 보이는 지역에는 그 편명이 없어요. 지도를 옮겨 다시 찾아보세요.' : '예시 비행 중에는 그 편명이 없어요.'; return; }
-  S.sel = hit.id; fetchTrack(hit); info();
+  S.sel = hit.id; fetchTrack(hit); fetchRoute(hit); info();
   goTo(hit.lat, hit.lon, 6);
 });
 function pick(x, y) {
   let best = null, bd = 18;
   for (const p of planes) if (p.sx != null) { const d = Math.hypot(p.sx - x, p.sy - y); if (d < bd) { bd = d; best = p; } }
-  S.sel = best ? best.id : null; fetchTrack(best); info();
+  S.sel = best ? best.id : null; fetchTrack(best); fetchRoute(best); info();
 }
 map.on('click', e => { if (S.view === 'flat') pick(e.containerPoint.x, e.containerPoint.y); });
 map.on('move zoom viewreset zoomend moveend', () => { if (S.view === 'flat') viewChanged(); });
