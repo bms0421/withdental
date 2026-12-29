@@ -66,6 +66,7 @@ a.wd-lang-item:hover,a.wd-lang-item:focus-visible{background:#E8E6E1}
 .wd-lang-soon small{font-size:11px;letter-spacing:.02em}
 @media (max-width: 760px){.ab-stats{grid-template-columns:1fr !important}}
 @media (max-width: 860px){.wd-collab{grid-template-columns:1fr !important}.wd-collab-ph{max-width:420px}}
+@media (max-width: 560px){.wd-rsv{left:12px !important;bottom:12px !important;width:auto !important;right:80px;max-width:none !important;font-size:13px !important}.wd-rsv-body{max-height:44vh;overflow:auto}.wd-rsv-intro{font-size:13px !important}}
 </style>
 </helmet>
 <div style="font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1C1F21; background: #E8E6E1; width: 100%; min-height: 100vh; line-height: 1.7; word-break: keep-all">
@@ -737,6 +738,23 @@ a.wd-lang-item:hover,a.wd-lang-item:focus-visible{background:#E8E6E1}
 </footer>
 
 <!-- Floating quick menu -->
+<sc-if value="{{rsvShow}}" hint-placeholder-val="{{true}}">
+<aside class="wd-rsv" role="dialog" aria-label="예약 마감 안내" style="position: fixed; z-index: 49; left: 18px; bottom: 24px; width: 330px; max-width: calc(100vw - 96px); background: #FBFAF8; color: #1C1F21; border: 1px solid #D2CEC6; box-shadow: 0 14px 36px rgba(20, 23, 25, 0.18); font-size: 13px; line-height: 1.5; word-break: keep-all">
+<div style="background: #26383A; color: #E8E6E1; padding: 12px 10px 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<strong style="font-size: 15px; font-weight: 500; letter-spacing: 0.02em">예약 마감 안내</strong>
+<button type="button" aria-label="예약 마감 안내 닫기" onClick="{{rsvClose}}" style="width: 36px; height: 36px; border: 0; background: transparent; color: #E8E6E1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; font-size: 22px; line-height: 1">×</button>
+</div>
+<div class="wd-rsv-body" style="padding: 12px 18px 16px">
+<p class="wd-rsv-intro" style="margin: 2px 0 12px; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.75; color: #42474A">서두르지 않는 진료가<br>오래가는 결과를 만든다고 믿습니다.<br>그래서 저희는 하루에 뵐 수 있는 분만<br>정성껏 모시고 있습니다.<br>예약이 다소 어려우시더라도<br>너그러운 양해 부탁드립니다.</p>
+<ul style="margin: 0; padding: 0; list-style: none; border-bottom: 1px solid #E3E0DA"><li style="display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid #E3E0DA"><span style="font-weight: 500; color: #1C1F21; white-space: nowrap">12.30 (수)</span><span style="color: #42474A">배민수 · 강재연 원장 마감</span></li><li style="display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid #E3E0DA"><span style="font-weight: 500; color: #1C1F21; white-space: nowrap">12.31 (목)</span><span style="color: #42474A">배민수 원장 마감 · 강재연 원장 휴진</span></li><li style="display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid #E3E0DA"><span style="font-weight: 500; color: #1C1F21; white-space: nowrap">1.1 – 1.5</span><span style="color: #42474A">휴진</span></li><li style="display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid #E3E0DA"><span style="font-weight: 500; color: #1C1F21; white-space: nowrap">1.6 (수)</span><span style="color: #42474A">배민수 · 강재연 원장 마감</span></li><li style="display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid #E3E0DA"><span style="font-weight: 500; color: #1C1F21; white-space: nowrap">1.7 (목)</span><span style="color: #42474A">배민수 원장 오후 2시만 예약 가능<br>강재연 원장 휴진</span></li><li style="display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid #E3E0DA"><span style="font-weight: 500; color: #1C1F21; white-space: nowrap">1.8 (금)</span><span style="color: #42474A">배민수 원장 마감 · 강재연 원장 휴진</span></li><li style="display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid #E3E0DA"><span style="font-weight: 500; color: #1C1F21; white-space: nowrap">1.9 (토)</span><span style="color: #42474A">배민수 · 강재연 원장 마감</span></li></ul>
+<p style="margin: 12px 0 0; font-weight: 500; color: #26383A">1월 11일(월)부터 순차적으로 예약 가능합니다.</p>
+<div style="margin-top: 12px; display: flex; gap: 8px">
+<a href="tel:02-783-2825" style="flex: 1; text-align: center; text-decoration: none; border: 1px solid #26383A; color: #26383A; padding: 9px 10px; font-size: 13.5px">전화 문의</a>
+<a href="https://booking.naver.com/booking/13/bizes/1126036" target="_blank" rel="noopener" style="flex: 1; text-align: center; text-decoration: none; background: #26383A; color: #E8E6E1; padding: 9px 10px; font-size: 13.5px">네이버 예약</a>
+</div>
+</div>
+</aside>
+</sc-if>
 <nav aria-label="빠른 메뉴" class="wd-quick" style="position: fixed; z-index: 50; right: 18px; bottom: 24px; display: flex; flex-direction: column; gap: 8px">
 <a href="https://booking.naver.com/booking/13/bizes/1126036" target="_blank" rel="noopener" aria-label="네이버 예약 (새 창)" class="wd-qi" style="position: relative; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #F1EFEB; background: rgba(28, 34, 36, 0.32); border: 1px solid rgba(241, 239, 235, 0.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px)">
 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"></rect><path d="M3.5 10h17M8 3v4M16 3v4M9 14.5l2 2 4-4"></path></svg>
@@ -811,6 +829,7 @@ if (this.heroTimer) clearInterval(this.heroTimer);
 this.heroTimer = setInterval(() => this.heroGo(1), 10000);
 }
 componentDidMount() {
+try { if (window.sessionStorage && sessionStorage.getItem('wd-rsv-2701')) this.setState({ rsvClosed: true }); } catch (e) {}
 this.heroStart();
 this.heroReadyTimer = setTimeout(() => this.setState({ heroReady: true }), 60);
 }
@@ -917,7 +936,9 @@ const years = YEARS.map((y) => {
 const n = ACADEMIC.filter((d) => d.date.slice(0, 4) === y).length;
 return { label: y, aria: y + '년 학술 활동 ' + n + '건', active: y === sel, inactive: y !== sel, pick: () => this.setState({ year: y }) };
 });
-return { calPrevDis: calIdx === 0, calNextDis: calIdx === CAL.length - 1, calPrevOp: calIdx === 0 ? 0.3 : 1, calNextOp: calIdx === CAL.length - 1 ? 0.3 : 1, docFilters: docFilters, calCells: calCells, calTitle: calTitle, calPrev: calPrev, calNext: calNext, heroSlides: heroSlides, heroPrev: heroPrev, heroNext: heroNext, accent: this.props.accent ?? '#26383A', years: years, items: items, selLabel: sel + '년 · ' + items.length + '건' };
+const rsvShow = !(this.state && this.state.rsvClosed) && Date.now() < Date.parse('2027-01-11T00:00:00+09:00');
+const rsvClose = () => { try { sessionStorage.setItem('wd-rsv-2701', '1'); } catch (e) {} this.setState({ rsvClosed: true }); };
+return { rsvShow: rsvShow, rsvClose: rsvClose, calPrevDis: calIdx === 0, calNextDis: calIdx === CAL.length - 1, calPrevOp: calIdx === 0 ? 0.3 : 1, calNextOp: calIdx === CAL.length - 1 ? 0.3 : 1, docFilters: docFilters, calCells: calCells, calTitle: calTitle, calPrev: calPrev, calNext: calNext, heroSlides: heroSlides, heroPrev: heroPrev, heroNext: heroNext, accent: this.props.accent ?? '#26383A', years: years, items: items, selLabel: sel + '년 · ' + items.length + '건' };
 }
 }
 </script>
